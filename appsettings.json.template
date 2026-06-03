@@ -1,0 +1,21 @@
+{
+  "PortalUrl": "https://your-portal.example.com/",
+  "ClientId": "<CLIENT_ID>",
+  "ClientSecret": "<CLIENT_SECRET>",
+  "Scope": "App.Elements.Admin.All",
+  "DbId": 1,
+  "ApiVersion": "v7.0",
+  "IgnoreSslErrors": false,
+  "IdsFilePath": "ids.txt",
+  "Parallelism": 1,
+  "GrantPrivilege": true,
+  "TargetUserBpsId": "user@example.com",
+  "TargetUserName": "Imię Nazwisko",
+  "PrivilegeLevel": "ReadOnly",
+  "UpdateChoiceField": false,
+  "ChoiceFieldId": null,
+  "ChoiceFieldGuid": null,
+  "ChoiceValueId": "123",
+  "ChoiceValueName": "Nazwa wartosci",
+  "PatchMode": ""
+}

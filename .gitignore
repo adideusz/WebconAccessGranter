@@ -1,0 +1,54 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build results
+bin/
+obj/
+
+# NuGet
+*.nupkg
+packages/
+
+# Visual Studio Code
+.vscode/
+
+# Rider
+.idea/
+
+# Local app settings and secrets
+appsettings.json
+appsettings.*.json
+*.Secrets.json
+
+# User secrets (VS) and environment files
+secrets.json
+.env
+
+# Misc
+*.pfx
+*.publishsettings
+
+# IDs and temporary input files
+ids.txt
+
+# OneDrive and system files
+Thumbs.db
+Desktop.ini
+
+# Logs
+*.log
+
+# JetBrains Rider caches
+.idea/
+
+# Dotnet tool backups
+.dotnet/
+
+# Ignore build artifacts from CI
+*.cache
+
+# Keep GitHub Actions workflow if any (do not ignore .github/workflows)
