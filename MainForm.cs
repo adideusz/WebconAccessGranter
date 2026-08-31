@@ -16,14 +16,14 @@ public sealed class MainForm : Form
     private readonly Label _lblConn = new();
 
     // Uprawnienia
-    private readonly CheckBox _chkPriv = new() { Text = "Nadaj uprawnienie do elementu", Checked = true };
+    private readonly CheckBox _chkPriv = new() { Text = "Nadaj uprawnienie do elementu", Checked = true, AutoSize = true };
     private readonly TextBox _txtBps = new();
     private readonly TextBox _txtName = new();
     private readonly ComboBox _cmbLevel = new() { DropDownStyle = ComboBoxStyle.DropDown };
 
     // Pole listy
-    private readonly CheckBox _chkField = new() { Text = "Aktualizuj pole listy wyboru" };
-    private readonly CheckBox _chkOverwrite = new() { Text = "Nadpisz (zamiast dopisac)" };
+    private readonly CheckBox _chkField = new() { Text = "Aktualizuj pole listy wyboru", AutoSize = true };
+    private readonly CheckBox _chkOverwrite = new() { Text = "Nadpisz (zamiast dopisac)", AutoSize = true };
     private readonly TextBox _txtField = new();
     private readonly TextBox _txtValId = new();
     private readonly TextBox _txtValName = new();
@@ -43,16 +43,40 @@ public sealed class MainForm : Form
 
     public MainForm()
     {
+        // SuspendLayout jest tu istotny: setter AutoScaleMode wywoluje PerformAutoScale
+        // od razu. Bez zawieszenia layoutu przeskalowalby pusty formularz, a kontrolki
+        // dodane pozniej w BuildUi() zostalyby w rozmiarze 1x. Skalowanie ma sie wykonac
+        // dopiero w ResumeLayout, gdy kontrolki juz istnieja.
+        SuspendLayout();
+
         Text = "WEBCON - nadawanie uprawnien / aktualizacja pola";
-        ClientSize = new Size(620, 760);
-        MinimumSize = new Size(560, 600);
         Font = new Font("Segoe UI", 9F);
+
+        // Layout jest liczony w pikselach dla 96 DPI (Segoe UI 9pt = 7x15).
+        // Bez tego kontrolki zostaja 1x, a tekst renderuje sie wg DPI ekranu
+        // - na 150%/200% napisy sa ucinane i nachodza na siebie.
+        AutoScaleDimensions = new SizeF(7F, 15F);
+        AutoScaleMode = AutoScaleMode.Font;
+
+        ClientSize = new Size(620, 760);
         StartPosition = FormStartPosition.CenterScreen;
 
         BuildUi();
         LoadConfig();
         WireEvents();
         ToggleGroups();
+
+        ResumeLayout(performLayout: true);
+    }
+
+    /// <summary>
+    /// Layout jest absolutny, wiec zmniejszenie okna ponizej rozmiaru startowego
+    /// obcieloby log i przycisk raportu. Blokujemy dopiero tutaj - po przeskalowaniu DPI.
+    /// </summary>
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        MinimumSize = Size;
     }
 
     private void BuildUi()
@@ -136,8 +160,16 @@ public sealed class MainForm : Form
         Controls.Add(_btnOpenReport);
     }
 
+    // AutoSize - przy skalach ulamkowych (125%, 150%) metryki czcionki nie rosna liniowo,
+    // wiec staly `w` potrafi uciac koncowke napisu. Sluzy juz tylko jako wartosc wyjsciowa.
     private static Label MakeLabel(string text, int x, int y, int w = 110, Color? color = null)
-        => new() { Text = text, Bounds = new Rectangle(x, y, w, 20), ForeColor = color ?? SystemColors.ControlText };
+        => new()
+        {
+            Text = text,
+            Bounds = new Rectangle(x, y, w, 20),
+            AutoSize = true,
+            ForeColor = color ?? SystemColors.ControlText
+        };
 
     private void LoadConfig()
     {
