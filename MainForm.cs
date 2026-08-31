@@ -23,6 +23,7 @@ public sealed class MainForm : Form
 
     // Pole listy
     private readonly CheckBox _chkField = new() { Text = "Aktualizuj pole listy wyboru" };
+    private readonly CheckBox _chkOverwrite = new() { Text = "Nadpisz (zamiast dopisac)" };
     private readonly TextBox _txtField = new();
     private readonly TextBox _txtValId = new();
     private readonly TextBox _txtValName = new();
@@ -84,6 +85,10 @@ public sealed class MainForm : Form
         var grpField = new GroupBox { Text = "Pole listy wyboru (opcjonalnie)", Bounds = new Rectangle(12, 174, 596, 162) };
         _chkField.SetBounds(12, 22, 250, 22);
         grpField.Controls.Add(_chkField);
+
+        _chkOverwrite.SetBounds(272, 22, 308, 22);
+        _chkOverwrite.ForeColor = Color.Firebrick;
+        grpField.Controls.Add(_chkOverwrite);
 
         grpField.Controls.Add(MakeLabel("ID lub GUID pola:", 12, 52));
         _txtField.SetBounds(140, 49, 440, 23);
@@ -167,6 +172,7 @@ public sealed class MainForm : Form
         _cmbLevel.Text = string.IsNullOrWhiteSpace(_cfg.PrivilegeLevel) ? "ReadOnly" : _cfg.PrivilegeLevel;
 
         _chkField.Checked = _cfg.UpdateChoiceField;
+        _chkOverwrite.Checked = _cfg.OverwriteChoiceField;
         _txtField.Text = _cfg.ChoiceFieldId?.ToString() ?? _cfg.ChoiceFieldGuid ?? "";
         _txtValId.Text = _cfg.ChoiceValueId ?? "";
         _txtValName.Text = _cfg.ChoiceValueName ?? "";
@@ -189,7 +195,8 @@ public sealed class MainForm : Form
     private void ToggleGroups()
     {
         _txtBps.Enabled = _txtName.Enabled = _cmbLevel.Enabled = _chkPriv.Checked;
-        _txtField.Enabled = _txtValId.Enabled = _txtValName.Enabled = _cmbMode.Enabled = _chkField.Checked;
+        _txtField.Enabled = _txtValId.Enabled = _txtValName.Enabled = _cmbMode.Enabled =
+            _chkOverwrite.Enabled = _chkField.Checked;
     }
 
     private void OnLoadFile(object? sender, EventArgs e)
@@ -243,6 +250,14 @@ public sealed class MainForm : Form
             MessageBox.Show("Podaj ID lub GUID pola.", "Brak danych", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
+        if (cfg.UpdateChoiceField && !cfg.OverwriteChoiceField && string.IsNullOrWhiteSpace(cfg.ChoiceValueId))
+        {
+            MessageBox.Show("Podaj ID wartosci do dopisania (albo zaznacz \"Nadpisz\", zeby wyczyscic pole).",
+                "Brak danych", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (cfg.UpdateChoiceField && cfg.OverwriteChoiceField && !ConfirmOverwrite(cfg, ids.Count))
+            return;
 
         SetBusy(true);
         _txtLog.Clear();
@@ -273,6 +288,36 @@ public sealed class MainForm : Form
         }
     }
 
+    /// <summary>
+    /// Nadpisanie jest nieodwracalne i leci po calej liscie ID - pytamy raz, przed startem.
+    /// Pusta wartosc = wyczyszczenie pola, wiec komunikat jest wtedy ostrzejszy.
+    /// </summary>
+    private bool ConfirmOverwrite(AppConfig cfg, int count)
+    {
+        var clearing = string.IsNullOrWhiteSpace(cfg.ChoiceValueId);
+
+        var label = string.IsNullOrWhiteSpace(cfg.ChoiceValueName)
+            ? cfg.ChoiceValueId
+            : $"{cfg.ChoiceValueId} - {cfg.ChoiceValueName}";
+
+        var msg = clearing
+            ? $"NADPISANIE z pusta wartoscia = WYCZYSZCZENIE pola\n"
+              + $"w {count} elementach.\n\n"
+              + "Dotychczasowa zawartosc pola zostanie skasowana bezpowrotnie.\n\n"
+              + "Kontynuowac?"
+            : $"NADPISANIE: pole zostanie ustawione wylacznie na\n"
+              + $"    {label}\n"
+              + $"w {count} elementach.\n\n"
+              + "Wszystkie inne wartosci w tym polu zostana usuniete.\n\n"
+              + "Kontynuowac?";
+
+        var answer = MessageBox.Show(this, msg,
+            clearing ? "Uwaga - czyszczenie pola" : "Uwaga - nadpisanie pola",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+
+        return answer == DialogResult.Yes;
+    }
+
     private AppConfig BuildRuntimeConfig()
     {
         var cfg = new AppConfig
@@ -294,6 +339,7 @@ public sealed class MainForm : Form
             PrivilegeLevel = string.IsNullOrWhiteSpace(_cmbLevel.Text) ? "ReadOnly" : _cmbLevel.Text.Trim(),
 
             UpdateChoiceField = _chkField.Checked,
+            OverwriteChoiceField = _chkOverwrite.Checked,
             ChoiceValueId = _txtValId.Text.Trim(),
             ChoiceValueName = _txtValName.Text.Trim(),
             PatchMode = _cmbMode.Text.Trim()

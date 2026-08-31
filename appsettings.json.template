@@ -13,6 +13,7 @@
   "TargetUserName": "Imię Nazwisko",
   "PrivilegeLevel": "ReadOnly",
   "UpdateChoiceField": false,
+  "OverwriteChoiceField": false,
   "ChoiceFieldId": null,
   "ChoiceFieldGuid": null,
   "ChoiceValueId": "123",

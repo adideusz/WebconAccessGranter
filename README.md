@@ -5,8 +5,9 @@ Dla listy ID elementow:
 
 1. **nadaje wskazanemu uzytkownikowi uprawnienie do elementu** (domyslnie `ReadOnly`)
    przez `POST .../elements/{id}/admin/privileges` - bez sciezki i bez modyfikacji obiegu,
-2. *(opcjonalnie)* **dopisuje wartosc do pola listy wyboru** (wielokrotny wybor),
-   bez kasowania istniejacych wartosci - `PATCH .../elements/{id}`.
+2. *(opcjonalnie)* **dopisuje albo nadpisuje wartosc w polu listy wyboru** (wielokrotny wybor)
+   - `PATCH .../elements/{id}`. Domyslnie dopisuje, bez kasowania istniejacych wartosci;
+   checkbox **Nadpisz** zastepuje cala zawartosc pola.
 
 Obie operacje dzialaja niezaleznie od kroku, na ktorym stoi element.
 
@@ -17,9 +18,27 @@ obok pliku `.exe`. Reszte robisz w oknie:
 
 - wklejasz ID elementow (jeden numer w linii) albo **Wczytaj z pliku...**,
 - wpisujesz `bpsId` uzytkownika i poziom (`ReadOnly`),
-- opcjonalnie wlaczasz aktualizacje pola listy (ID/GUID pola + wartosc),
+- opcjonalnie wlaczasz aktualizacje pola listy (ID/GUID pola + wartosc)
+  i wybierasz tryb: dopisanie (domyslnie) albo **Nadpisz**,
 - klikasz **Uruchom** i widzisz log na zywo; na koncu powstaje raport CSV
   (przycisk **Otworz raport**).
+
+## Dopisanie vs. nadpisanie pola listy
+
+Checkbox **Nadpisz (zamiast dopisac)** w sekcji „Pole listy wyboru":
+
+| Tryb | Co sie dzieje z polem |
+|---|---|
+| odznaczony (domyslnie) | do istniejacych wartosci dochodzi wskazana; jesli juz tam jest, nic sie nie zmienia |
+| zaznaczony, wartosc podana | pole zawiera **wylacznie** wskazana wartosc, reszta znika |
+| zaznaczony, wartosc pusta | pole zostaje **wyczyszczone** |
+
+Nadpisanie i czyszczenie sa nieodwracalne i wykonuja sie na calej liscie ID, dlatego
+przed startem pojawia sie pytanie z liczba elementow (domyslna odpowiedz: *Nie*).
+Wybrany tryb trafia tez do logu na gorze przebiegu.
+
+W `appsettings.json` odpowiada za to `"OverwriteChoiceField"` - jak reszta pol sekcji
+operacji sluzy wylacznie jako wartosc domyslna podpowiadana w oknie.
 
 ## Konfiguracja `appsettings.json` (tylko polaczenie - ustawiasz raz)
 
@@ -97,5 +116,7 @@ pole nawet gdy jest read-only na danym kroku (wymaga uprawnien admin / scope Adm
   wewnetrznego, ale trzymaj plik w bezpiecznym miejscu (mozna pozniej dodac szyfrowanie DPAPI).
 - `Parallelism` w `appsettings.json` zostaw na `1` przy pierwszym uruchomieniu; `3-5` przyspiesza.
 - `IgnoreSslErrors: true` tylko na DEV z self-signed certem.
-- PATCH **nadpisuje** wartosc pola - dlatego najpierw GET, potem dopisanie (inaczej
-  skasowaloby istniejace pozycje listy).
+- PATCH **nadpisuje** wartosc pola. Dlatego w trybie **dopisania** aplikacja robi
+  najpierw GET elementu, dokleja wartosc do istniejacych i dopiero wysyla PATCH
+  (inaczej skasowaloby istniejace pozycje listy). W trybie **Nadpisz** GET jest
+  pomijany - jest wiec o jedno zapytanie HTTP mniej na element.

@@ -24,8 +24,11 @@ public sealed class AppConfig
     public string? TargetUserName { get; set; }    // nazwa wyswietlana (opcjonalna)
     public string PrivilegeLevel { get; set; } = "ReadOnly"; // wg swaggera: ReadOnly (i ew. inne wartosci z zakladki Schema)
 
-    // ----- Zadanie 2: dopisanie wartosci do pola listy wyboru -----
+    // ----- Zadanie 2: dopisanie / nadpisanie wartosci w polu listy wyboru -----
     public bool UpdateChoiceField { get; set; }
+    // false = dopisz wartosc do istniejacych (read-modify-write),
+    // true  = nadpisz pole sama wskazana wartoscia (pusta wartosc = wyczyszczenie pola).
+    public bool OverwriteChoiceField { get; set; }
     public int? ChoiceFieldId { get; set; }        // ID atrybutu (jesli znasz) ...
     public string? ChoiceFieldGuid { get; set; }   // ... LUB GUID atrybutu (jedno z dwoch)
     public string? ChoiceValueId { get; set; }     // klucz wartosci w slowniku/zrodle

@@ -21,6 +21,13 @@ public static class GrantRunner
         await client.AuthenticateAsync(ct);
         log.Report("Autoryzacja OK.");
 
+        if (cfg.UpdateChoiceField)
+            log.Report(cfg.OverwriteChoiceField
+                ? (string.IsNullOrWhiteSpace(cfg.ChoiceValueId)
+                    ? "Pole listy: CZYSZCZENIE (nadpisanie pusta wartoscia)."
+                    : "Pole listy: NADPISANIE - pole bedzie zawierac tylko wskazana wartosc.")
+                : "Pole listy: DOPISANIE - istniejace wartosci zostaja.");
+
         var results = new ConcurrentBag<ElementResult>();
         var parallelism = Math.Max(1, cfg.Parallelism);
 
@@ -45,17 +52,34 @@ public static class GrantRunner
                         await client.AddElementPrivilegesAsync(id, priv, c);
                     }
 
-                    // (B) Dopisanie wartosci do pola listy (read-modify-write)
+                    // (B) Dopisanie lub nadpisanie wartosci w polu listy
                     if (cfg.UpdateChoiceField)
                     {
-                        using var element = await client.GetElementAsync(id, c);
-                        var current = WebconClient.ReadCurrentFieldValues(element, cfg.ChoiceFieldGuid, cfg.ChoiceFieldId);
+                        List<ChoiceItemDto> current;
 
-                        var already = current.Any(x =>
-                            string.Equals(x.Id, cfg.ChoiceValueId, StringComparison.OrdinalIgnoreCase));
+                        if (cfg.OverwriteChoiceField)
+                        {
+                            // Nadpisanie - GET niepotrzebny, PATCH i tak zastepuje cala zawartosc pola.
+                            // Pusta wartosc = wyczyszczenie pola.
+                            current = string.IsNullOrWhiteSpace(cfg.ChoiceValueId)
+                                ? new List<ChoiceItemDto>()
+                                : new List<ChoiceItemDto>
+                                {
+                                    new() { Id = cfg.ChoiceValueId, Name = cfg.ChoiceValueName ?? "" }
+                                };
+                        }
+                        else
+                        {
+                            // Dopisanie - read-modify-write, zeby nie skasowac istniejacych pozycji.
+                            using var element = await client.GetElementAsync(id, c);
+                            current = WebconClient.ReadCurrentFieldValues(element, cfg.ChoiceFieldGuid, cfg.ChoiceFieldId);
 
-                        if (!already)
-                            current.Add(new ChoiceItemDto { Id = cfg.ChoiceValueId ?? "", Name = cfg.ChoiceValueName ?? "" });
+                            var already = current.Any(x =>
+                                string.Equals(x.Id, cfg.ChoiceValueId, StringComparison.OrdinalIgnoreCase));
+
+                            if (!already && !string.IsNullOrWhiteSpace(cfg.ChoiceValueId))
+                                current.Add(new ChoiceItemDto { Id = cfg.ChoiceValueId, Name = cfg.ChoiceValueName ?? "" });
+                        }
 
                         var body = new PatchBody();
                         body.FormFields.Add(new FormFieldDto
