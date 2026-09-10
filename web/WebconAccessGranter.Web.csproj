@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>WebconAccessGranter.Web</RootNamespace>
+    <AssemblyName>WebconAccessGranter.Web</AssemblyName>
+    <!-- Bez ICU - obraz aspnet nie musi doinstalowywac globalizacji. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!--
+    Ten sam kod co wersja WinForms - linkowany, nie kopiowany.
+    Poprawka w WebconClient.cs czy GrantRunner.cs dziala od razu w obu wersjach.
+    Warunek: te pliki nie moga zalezec od Windows/WinForms (i nie zaleza).
+  -->
+  <ItemGroup>
+    <Compile Include="../Models.cs" Link="Shared/Models.cs" />
+    <Compile Include="../WebconClient.cs" Link="Shared/WebconClient.cs" />
+    <Compile Include="../GrantRunner.cs" Link="Shared/GrantRunner.cs" />
+  </ItemGroup>
+
+</Project>

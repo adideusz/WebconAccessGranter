@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+.git/
+.github/
+.idea/
+.vs/
+.vscode/
+out/
+config/
+appsettings.json
+appsettings.*.json
+ids.txt
+*.csv
+*.user
+README*.md

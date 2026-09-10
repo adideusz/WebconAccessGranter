@@ -1,0 +1,27 @@
+services:
+  granter:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    image: webcon-access-granter:local
+    container_name: webcon-access-granter
+
+    # Tylko localhost. Aplikacja czyta ClientSecret, wiec nie wystawiamy jej na siec.
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    volumes:
+      # Ustawienia polaczenia: wrzuc tu plik appsettings.json (wzor: appsettings.json.template).
+      - ./config:/app/config:ro
+      # Raporty CSV ladujace tez na dysku hosta (w oknie jest przycisk pobierania).
+      - ./out:/app/out
+
+    # Alternatywa dla pliku - te same nazwy kluczy co w appsettings.json.
+    # Zmienne srodowiskowe maja pierwszenstwo przed plikiem.
+    # environment:
+    #   PortalUrl: "https://twoj-serwer/webconbps"
+    #   ClientId: "..."
+    #   ClientSecret: "..."
+    #   IgnoreSslErrors: "true"
+
+    restart: "no"

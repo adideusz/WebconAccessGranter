@@ -106,7 +106,12 @@ public static class GrantRunner
         var ok = results.Count(r => r.Ok);
         var fail = results.Count - ok;
 
-        var reportPath = Path.Combine(AppContext.BaseDirectory, $"wynik_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
+        var reportDir = string.IsNullOrWhiteSpace(cfg.ReportDirectory)
+            ? AppContext.BaseDirectory
+            : cfg.ReportDirectory!;
+        Directory.CreateDirectory(reportDir);
+
+        var reportPath = Path.Combine(reportDir, $"wynik_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
         var sb = new StringBuilder("Id;Status;Komunikat\n");
         foreach (var r in results.OrderBy(r => r.Id))
             sb.AppendLine($"{r.Id};{(r.Ok ? "OK" : "BLAD")};\"{r.Message.Replace("\"", "'")}\"");

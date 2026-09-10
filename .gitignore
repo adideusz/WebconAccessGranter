@@ -52,3 +52,8 @@ Desktop.ini
 *.cache
 
 # Keep GitHub Actions workflow if any (do not ignore .github/workflows)
+
+# Raporty CSV (wersja webowa/dockerowa zapisuje je do out/)
+out/
+web/out/
+wynik_*.csv
