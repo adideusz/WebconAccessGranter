@@ -18,6 +18,13 @@ public sealed class AppConfig
     public string IdsFilePath { get; set; } = "ids.txt";
     public int Parallelism { get; set; } = 1;
 
+    /// <summary>
+    /// Katalog, w ktorym ma powstac raport CSV.
+    /// Puste = katalog aplikacji (dotychczasowe zachowanie wersji WinForms).
+    /// Wersja webowa/dockerowa ustawia tu katalog zamontowany na zewnatrz kontenera.
+    /// </summary>
+    public string? ReportDirectory { get; set; }
+
     // ----- Zadanie 1: uprawnienia bezposrednio do elementu -----
     public bool GrantPrivilege { get; set; }
     public string? TargetUserBpsId { get; set; }   // np. "jan.kowalski@firma.pl" lub "DOMENA\\jkowalski"

@@ -15,6 +15,19 @@
 
   <!-- Brak zewnetrznych zaleznosci - tylko System.Text.Json + WinForms z SDK. -->
 
+  <!--
+    Projekt webowy (wersja pod macOS/Linux/Docker) lezy w podkatalogu web/ i wspoldzieli
+    Models.cs / WebconClient.cs / GrantRunner.cs przez <Compile Include>. Domyslne globy
+    SDK zassalyby web/**/*.cs (razem z web/obj/**) do tego projektu i build WinForms
+    wywalilby sie na duplikacie klasy Program. Dlatego jawne wykluczenie.
+  -->
+  <ItemGroup>
+    <Compile Remove="web/**" />
+    <Content Remove="web/**" />
+    <None Remove="web/**" />
+    <EmbeddedResource Remove="web/**" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Update="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
