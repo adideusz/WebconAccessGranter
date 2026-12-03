@@ -112,10 +112,24 @@ public sealed class WebconClient : IDisposable
     /// </summary>
     public static List<ChoiceItemDto> ReadCurrentFieldValues(JsonDocument element, string? fieldGuid, int? fieldId)
     {
-        var result = new List<ChoiceItemDto>();
+        TryReadFieldValues(element, fieldGuid, fieldId, out var values, out _);
+        return values;
+    }
+
+    /// <summary>
+    /// Jak ReadCurrentFieldValues, ale mowi tez, czy pole w ogole znaleziono w odpowiedzi
+    /// oraz ile pozycji nie dalo sie odczytac (brak "id"). Przy usuwaniu to wazne:
+    /// pozycja pominieta przy odczycie zniknelaby z pola po PATCH-u.
+    /// </summary>
+    public static bool TryReadFieldValues(JsonDocument element, string? fieldGuid, int? fieldId,
+        out List<ChoiceItemDto> values, out int unreadable)
+    {
+        values = new List<ChoiceItemDto>();
+        unreadable = 0;
+
         if (!element.RootElement.TryGetProperty("formFields", out var fields)
             || fields.ValueKind != JsonValueKind.Array)
-            return result;
+            return false;
 
         foreach (var f in fields.EnumerateArray())
         {
@@ -132,14 +146,19 @@ public sealed class WebconClient : IDisposable
             if (f.TryGetProperty("value", out var val) && val.ValueKind == JsonValueKind.Array)
                 foreach (var item in val.EnumerateArray())
                 {
-                    var iid = item.TryGetProperty("id", out var idp) ? idp.ToString() : "";
-                    var nm = item.TryGetProperty("name", out var np) ? np.GetString() ?? "" : "";
+                    var iid = item.ValueKind == JsonValueKind.Object && item.TryGetProperty("id", out var idp)
+                        ? idp.ToString() : "";
+                    var nm = item.ValueKind == JsonValueKind.Object
+                             && item.TryGetProperty("name", out var np) && np.ValueKind == JsonValueKind.String
+                        ? np.GetString() ?? "" : "";
                     if (!string.IsNullOrEmpty(iid))
-                        result.Add(new ChoiceItemDto { Id = iid, Name = nm });
+                        values.Add(new ChoiceItemDto { Id = iid, Name = nm });
+                    else
+                        unreadable++;
                 }
-            break;
+            return true;
         }
-        return result;
+        return false;
     }
 
     public void Dispose() => _http.Dispose();

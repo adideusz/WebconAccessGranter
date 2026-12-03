@@ -23,7 +23,11 @@ public sealed class MainForm : Form
 
     // Pole listy
     private readonly CheckBox _chkField = new() { Text = "Aktualizuj pole listy wyboru", AutoSize = true };
-    private readonly CheckBox _chkOverwrite = new() { Text = "Nadpisz (zamiast dopisac)", AutoSize = true };
+    // Tryb pracy na polu - wzajemnie wykluczajace sie (wspolny Panel = jedna grupa radio).
+    private readonly Panel _pnlMode = new();
+    private readonly RadioButton _rbAppend = new() { Text = "Dopisz", AutoSize = true, Checked = true };
+    private readonly RadioButton _rbRemove = new() { Text = "Usun", AutoSize = true };
+    private readonly RadioButton _rbOverwrite = new() { Text = "Nadpisz", AutoSize = true };
     private readonly TextBox _txtField = new();
     private readonly TextBox _txtValId = new();
     private readonly TextBox _txtValName = new();
@@ -110,9 +114,14 @@ public sealed class MainForm : Form
         _chkField.SetBounds(12, 22, 250, 22);
         grpField.Controls.Add(_chkField);
 
-        _chkOverwrite.SetBounds(272, 22, 308, 22);
-        _chkOverwrite.ForeColor = Color.Firebrick;
-        grpField.Controls.Add(_chkOverwrite);
+        _pnlMode.SetBounds(272, 20, 308, 26);
+        _rbAppend.SetBounds(0, 2, 80, 22);
+        _rbRemove.SetBounds(90, 2, 80, 22);
+        _rbRemove.ForeColor = Color.DarkOrange;
+        _rbOverwrite.SetBounds(180, 2, 100, 22);
+        _rbOverwrite.ForeColor = Color.Firebrick;
+        _pnlMode.Controls.AddRange(new Control[] { _rbAppend, _rbRemove, _rbOverwrite });
+        grpField.Controls.Add(_pnlMode);
 
         grpField.Controls.Add(MakeLabel("ID lub GUID pola:", 12, 52));
         _txtField.SetBounds(140, 49, 440, 23);
@@ -204,7 +213,12 @@ public sealed class MainForm : Form
         _cmbLevel.Text = string.IsNullOrWhiteSpace(_cfg.PrivilegeLevel) ? "ReadOnly" : _cfg.PrivilegeLevel;
 
         _chkField.Checked = _cfg.UpdateChoiceField;
-        _chkOverwrite.Checked = _cfg.OverwriteChoiceField;
+        switch (_cfg.EffectiveChoiceMode)
+        {
+            case ChoiceMode.Remove: _rbRemove.Checked = true; break;
+            case ChoiceMode.Overwrite: _rbOverwrite.Checked = true; break;
+            default: _rbAppend.Checked = true; break;
+        }
         _txtField.Text = _cfg.ChoiceFieldId?.ToString() ?? _cfg.ChoiceFieldGuid ?? "";
         _txtValId.Text = _cfg.ChoiceValueId ?? "";
         _txtValName.Text = _cfg.ChoiceValueName ?? "";
@@ -228,7 +242,7 @@ public sealed class MainForm : Form
     {
         _txtBps.Enabled = _txtName.Enabled = _cmbLevel.Enabled = _chkPriv.Checked;
         _txtField.Enabled = _txtValId.Enabled = _txtValName.Enabled = _cmbMode.Enabled =
-            _chkOverwrite.Enabled = _chkField.Checked;
+            _pnlMode.Enabled = _chkField.Checked;
     }
 
     private void OnLoadFile(object? sender, EventArgs e)
@@ -282,13 +296,23 @@ public sealed class MainForm : Form
             MessageBox.Show("Podaj ID lub GUID pola.", "Brak danych", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        if (cfg.UpdateChoiceField && !cfg.OverwriteChoiceField && string.IsNullOrWhiteSpace(cfg.ChoiceValueId))
+        var mode = cfg.EffectiveChoiceMode;
+        if (cfg.UpdateChoiceField && mode == ChoiceMode.Append && string.IsNullOrWhiteSpace(cfg.ChoiceValueId))
         {
             MessageBox.Show("Podaj ID wartosci do dopisania (albo zaznacz \"Nadpisz\", zeby wyczyscic pole).",
                 "Brak danych", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
-        if (cfg.UpdateChoiceField && cfg.OverwriteChoiceField && !ConfirmOverwrite(cfg, ids.Count))
+        if (cfg.UpdateChoiceField && mode == ChoiceMode.Remove
+            && string.IsNullOrWhiteSpace(cfg.ChoiceValueId) && string.IsNullOrWhiteSpace(cfg.ChoiceValueName))
+        {
+            MessageBox.Show("Podaj ID (albo sama nazwe) wartosci do usuniecia z pola.",
+                "Brak danych", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        if (cfg.UpdateChoiceField && mode == ChoiceMode.Overwrite && !ConfirmOverwrite(cfg, ids.Count))
+            return;
+        if (cfg.UpdateChoiceField && mode == ChoiceMode.Remove && !ConfirmRemove(cfg, ids.Count))
             return;
 
         SetBusy(true);
@@ -350,6 +374,28 @@ public sealed class MainForm : Form
         return answer == DialogResult.Yes;
     }
 
+    /// <summary>
+    /// Usuwanie dotyka tylko jednej wartosci, ale leci po calej liscie ID - pytamy raz, przed startem.
+    /// </summary>
+    private bool ConfirmRemove(AppConfig cfg, int count)
+    {
+        var what = !string.IsNullOrWhiteSpace(cfg.ChoiceValueId)
+            ? (string.IsNullOrWhiteSpace(cfg.ChoiceValueName)
+                ? $"ID = {cfg.ChoiceValueId}"
+                : $"ID = {cfg.ChoiceValueId}  ({cfg.ChoiceValueName})")
+            : $"nazwa = {cfg.ChoiceValueName}  (dopasowanie po nazwie, bo ID puste)";
+
+        var msg = "USUWANIE z pola wartosci:\n"
+                  + $"    {what}\n"
+                  + $"w {count} elementach.\n\n"
+                  + "Pozostale wartosci w polu zostana bez zmian.\n"
+                  + "Elementy, w ktorych tej wartosci nie ma, zostana pominiete.\n\n"
+                  + "Kontynuowac?";
+
+        return MessageBox.Show(this, msg, "Uwaga - usuwanie wartosci z pola",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+    }
+
     private AppConfig BuildRuntimeConfig()
     {
         var cfg = new AppConfig
@@ -371,11 +417,23 @@ public sealed class MainForm : Form
             PrivilegeLevel = string.IsNullOrWhiteSpace(_cmbLevel.Text) ? "ReadOnly" : _cmbLevel.Text.Trim(),
 
             UpdateChoiceField = _chkField.Checked,
-            OverwriteChoiceField = _chkOverwrite.Checked,
+            ChoiceFieldMode = (_rbRemove.Checked ? ChoiceMode.Remove
+                : _rbOverwrite.Checked ? ChoiceMode.Overwrite
+                : ChoiceMode.Append).ToString(),
+            OverwriteChoiceField = _rbOverwrite.Checked,
             ChoiceValueId = _txtValId.Text.Trim(),
             ChoiceValueName = _txtValName.Text.Trim(),
             PatchMode = _cmbMode.Text.Trim()
         };
+
+        // Wygoda: mozna wkleic wartosc wprost z bazy w formacie "id#nazwa".
+        var hash = cfg.ChoiceValueId.IndexOf('#');
+        if (hash >= 0)
+        {
+            var namePart = cfg.ChoiceValueId[(hash + 1)..].Trim();
+            cfg.ChoiceValueId = cfg.ChoiceValueId[..hash].Trim();
+            if (string.IsNullOrWhiteSpace(cfg.ChoiceValueName)) cfg.ChoiceValueName = namePart;
+        }
 
         var fld = _txtField.Text.Trim();
         if (int.TryParse(fld, out var fid)) cfg.ChoiceFieldId = fid;

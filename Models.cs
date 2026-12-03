@@ -24,10 +24,12 @@ public sealed class AppConfig
     public string? TargetUserName { get; set; }    // nazwa wyswietlana (opcjonalna)
     public string PrivilegeLevel { get; set; } = "ReadOnly"; // wg swaggera: ReadOnly (i ew. inne wartosci z zakladki Schema)
 
-    // ----- Zadanie 2: dopisanie / nadpisanie wartosci w polu listy wyboru -----
+    // ----- Zadanie 2: dopisanie / usuniecie / nadpisanie wartosci w polu listy wyboru -----
     public bool UpdateChoiceField { get; set; }
-    // false = dopisz wartosc do istniejacych (read-modify-write),
-    // true  = nadpisz pole sama wskazana wartoscia (pusta wartosc = wyczyszczenie pola).
+    // Tryb pracy na polu: "Append" (dopisz), "Remove" (usun jedna wartosc), "Overwrite" (nadpisz).
+    // Puste = zgodnosc wstecz: decyduje OverwriteChoiceField.
+    public string? ChoiceFieldMode { get; set; }
+    // Stare ustawienie (sprzed ChoiceFieldMode): true = Overwrite, false = Append.
     public bool OverwriteChoiceField { get; set; }
     public int? ChoiceFieldId { get; set; }        // ID atrybutu (jesli znasz) ...
     public string? ChoiceFieldGuid { get; set; }   // ... LUB GUID atrybutu (jedno z dwoch)
@@ -37,8 +39,26 @@ public sealed class AppConfig
     // "admin" pozwala zapisac pole nawet gdy jest read-only na danym kroku (wymaga scope Admin).
     public string PatchMode { get; set; } = "";
 
+    /// <summary>Efektywny tryb pola: ChoiceFieldMode, a gdy pusty/nieznany - OverwriteChoiceField.</summary>
+    [JsonIgnore]
+    public ChoiceMode EffectiveChoiceMode =>
+        Enum.TryParse<ChoiceMode>(ChoiceFieldMode, ignoreCase: true, out var m) && Enum.IsDefined(m)
+            ? m
+            : (OverwriteChoiceField ? ChoiceMode.Overwrite : ChoiceMode.Append);
+
     public string ElementsUrl => $"{PortalUrl.TrimEnd('/')}/api/data/{ApiVersion}/db/{DbId}/elements";
     public string TokenUrl => $"{PortalUrl.TrimEnd('/')}/api/oauth2/token";
+}
+
+/// <summary>Co zrobic z polem listy wyboru.</summary>
+public enum ChoiceMode
+{
+    /// <summary>Dopisz wartosc do istniejacych (GET + PATCH).</summary>
+    Append,
+    /// <summary>Usun tylko wskazana wartosc, reszte zostaw (GET + PATCH).</summary>
+    Remove,
+    /// <summary>Zastap cala zawartosc pola wskazana wartoscia (sam PATCH).</summary>
+    Overwrite
 }
 
 // ---------- DTO: nadanie uprawnien do elementu ----------

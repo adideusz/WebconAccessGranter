@@ -5,9 +5,10 @@ Dla listy ID elementow:
 
 1. **nadaje wskazanemu uzytkownikowi uprawnienie do elementu** (domyslnie `ReadOnly`)
    przez `POST .../elements/{id}/admin/privileges` - bez sciezki i bez modyfikacji obiegu,
-2. *(opcjonalnie)* **dopisuje albo nadpisuje wartosc w polu listy wyboru** (wielokrotny wybor)
+2. *(opcjonalnie)* **dopisuje, usuwa albo nadpisuje wartosc w polu listy wyboru** (wielokrotny wybor)
    - `PATCH .../elements/{id}`. Domyslnie dopisuje, bez kasowania istniejacych wartosci;
-   checkbox **Nadpisz** zastepuje cala zawartosc pola.
+   **Usun** wyrzuca z pola tylko jedna wskazana wartosc (np. jedna osobe), reszte zostawia;
+   **Nadpisz** zastepuje cala zawartosc pola.
 
 Obie operacje dzialaja niezaleznie od kroku, na ktorym stoi element.
 
@@ -19,26 +20,49 @@ obok pliku `.exe`. Reszte robisz w oknie:
 - wklejasz ID elementow (jeden numer w linii) albo **Wczytaj z pliku...**,
 - wpisujesz `bpsId` uzytkownika i poziom (`ReadOnly`),
 - opcjonalnie wlaczasz aktualizacje pola listy (ID/GUID pola + wartosc)
-  i wybierasz tryb: dopisanie (domyslnie) albo **Nadpisz**,
+  i wybierasz tryb: **Dopisz** (domyslnie), **Usun** albo **Nadpisz**,
 - klikasz **Uruchom** i widzisz log na zywo; na koncu powstaje raport CSV
   (przycisk **Otworz raport**).
 
-## Dopisanie vs. nadpisanie pola listy
+## Tryby pola listy: Dopisz / Usun / Nadpisz
 
-Checkbox **Nadpisz (zamiast dopisac)** w sekcji „Pole listy wyboru":
+Przelacznik w sekcji „Pole listy wyboru":
 
 | Tryb | Co sie dzieje z polem |
 |---|---|
-| odznaczony (domyslnie) | do istniejacych wartosci dochodzi wskazana; jesli juz tam jest, nic sie nie zmienia |
-| zaznaczony, wartosc podana | pole zawiera **wylacznie** wskazana wartosc, reszta znika |
-| zaznaczony, wartosc pusta | pole zostaje **wyczyszczone** |
+| **Dopisz** (domyslnie) | do istniejacych wartosci dochodzi wskazana; jesli juz tam jest, element jest pomijany |
+| **Usun** | z pola znika **tylko** wskazana wartosc, pozostale zostaja; jesli jej nie ma, element jest pomijany |
+| **Nadpisz**, wartosc podana | pole zawiera **wylacznie** wskazana wartosc, reszta znika |
+| **Nadpisz**, wartosc pusta | pole zostaje **wyczyszczone** |
 
-Nadpisanie i czyszczenie sa nieodwracalne i wykonuja sie na calej liscie ID, dlatego
-przed startem pojawia sie pytanie z liczba elementow (domyslna odpowiedz: *Nie*).
-Wybrany tryb trafia tez do logu na gorze przebiegu.
+### Usuwanie jednej osoby / wartosci
 
-W `appsettings.json` odpowiada za to `"OverwriteChoiceField"` - jak reszta pol sekcji
-operacji sluzy wylacznie jako wartosc domyslna podpowiadana w oknie.
+Przyklad: pole ma `11#Anna Nowak;22#Jan Kowalski;33#Ola Wisniewska`, chcesz wyrzucic tylko Jana.
+
+1. Odznacz „Nadaj uprawnienie do elementu" (jesli nie chcesz przy okazji nadawac uprawnien).
+2. Zaznacz „Aktualizuj pole listy wyboru", wpisz ID/GUID pola, wybierz **Usun**.
+3. W **Wartosc - ID** wpisz `22` (mozna tez wkleic wprost `22#Jan Kowalski` - aplikacja sama
+   rozdzieli ID i nazwe). Dopasowanie po ID nie rozroznia wielkosci liter.
+   Jesli zostawisz ID puste, a wpiszesz sama **nazwe**, dopasowanie bedzie po nazwie.
+4. Wklej ID elementow i **Uruchom**. Wynik: `11#Anna Nowak;33#Ola Wisniewska`.
+
+Jak to dziala: dla kazdego elementu GET -> usuniecie pozycji z listy -> PATCH z reszta.
+W logu / raporcie CSV widac przy kazdym elemencie np. `usunieto "22#Jan Kowalski", pozostalo 2 wartosci`
+albo `brak tej wartosci w polu - bez zmian` (wtedy PATCH w ogole nie jest wysylany).
+
+Zabezpieczenia - element dostaje `BLAD` i **nic nie jest zmieniane**, gdy:
+- pola o podanym ID/GUID nie ma w odpowiedzi GET (zle ID pola),
+- ktoras pozycja w polu nie ma `id` (nie dalo by sie jej odeslac, wiec PATCH by ja skasowal).
+
+### Potwierdzenia
+
+Usuwanie, nadpisanie i czyszczenie leca po calej liscie ID, dlatego przed startem pojawia
+sie pytanie z liczba elementow (domyslna odpowiedz: *Nie*). Wybrany tryb trafia tez do logu
+na gorze przebiegu.
+
+W `appsettings.json` odpowiada za to `"ChoiceFieldMode"`: `"Append"` / `"Remove"` / `"Overwrite"`
+- jak reszta pol sekcji operacji sluzy wylacznie jako wartosc domyslna podpowiadana w oknie.
+Stare `"OverwriteChoiceField": true` nadal dziala (gdy `ChoiceFieldMode` jest puste).
 
 ## Konfiguracja `appsettings.json` (tylko polaczenie - ustawiasz raz)
 
@@ -116,7 +140,7 @@ pole nawet gdy jest read-only na danym kroku (wymaga uprawnien admin / scope Adm
   wewnetrznego, ale trzymaj plik w bezpiecznym miejscu (mozna pozniej dodac szyfrowanie DPAPI).
 - `Parallelism` w `appsettings.json` zostaw na `1` przy pierwszym uruchomieniu; `3-5` przyspiesza.
 - `IgnoreSslErrors: true` tylko na DEV z self-signed certem.
-- PATCH **nadpisuje** wartosc pola. Dlatego w trybie **dopisania** aplikacja robi
-  najpierw GET elementu, dokleja wartosc do istniejacych i dopiero wysyla PATCH
-  (inaczej skasowaloby istniejace pozycje listy). W trybie **Nadpisz** GET jest
+- PATCH **nadpisuje** wartosc pola. Dlatego w trybach **Dopisz** i **Usun** aplikacja robi
+  najpierw GET elementu, modyfikuje liste istniejacych wartosci i dopiero wysyla PATCH
+  (inaczej skasowaloby pozostale pozycje listy). W trybie **Nadpisz** GET jest
   pomijany - jest wiec o jedno zapytanie HTTP mniej na element.
